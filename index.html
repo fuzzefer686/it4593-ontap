@@ -10,9 +10,8 @@
   <style>
     :root {
       --bg: #F6F8FA; --card: #FFFFFF; --ink: #0F172A; --muted: #475569;
-      --primary: #0F52BA; --primary-soft: #EEF4FF; --primary-border: #BFDBFE;
+      --primary: #0F52BA; --primary-hover: #0B3F91; --primary-soft: #EEF4FF; --primary-border: #BFDBFE;
       --trap: #C2410C; --trap-soft: #FFF7ED; --trap-border: #FDBA74;
-      --green: #047857; --green-soft: #ECFDF5; --green-border: #6EE7B7;
       --border: #D8E0EA;
     }
     * { box-sizing: border-box; }
@@ -21,32 +20,57 @@
       font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
       line-height: 1.58;
     }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 40px 20px 56px; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 38px 20px 56px; }
     .code { font-family: "IBM Plex Mono", monospace; font-size: 12.5px; font-weight: 700; color: var(--primary); letter-spacing: 0.04em; }
     h1 { margin: 6px 0 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
-    .sub { margin: 0 0 28px; color: var(--muted); font-size: 15px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .sub { margin: 0 0 24px; color: var(--muted); font-size: 15px; }
+
+    .hero-card {
+      background: var(--card); border: 2px solid var(--primary); border-radius: 14px;
+      padding: 24px; margin-bottom: 28px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 20px; text-decoration: none; color: inherit;
+      box-shadow: 0 6px 20px rgba(15, 82, 186, 0.08);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .hero-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(15, 82, 186, 0.14); }
+    .hero-body { flex: 1 1 460px; }
+    .hero-card h2 { margin: 0 0 8px; font-size: 22px; font-weight: 700; color: var(--ink); }
+    .hero-card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    .hero-cta {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 12px 20px; border-radius: 8px; font-size: 15px; font-weight: 700;
+      background: var(--primary); color: #FFF; white-space: nowrap;
+    }
+    .hero-card:hover .hero-cta { background: var(--primary-hover); }
+
+    .section-label {
+      font-family: "IBM Plex Mono", monospace; font-size: 12.5px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;
+      margin: 0 0 12px;
+    }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+      padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
       text-decoration: none; color: inherit; transition: border-color 0.15s ease, transform 0.15s ease;
     }
-    .card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .card:hover { border-color: #94A3B8; transform: translateY(-1px); }
     .tag {
       display: inline-block; font-family: "IBM Plex Mono", monospace; font-size: 11.5px; font-weight: 700;
       padding: 3px 8px; border-radius: 5px; margin-bottom: 10px;
     }
-    .tag-trap { background: var(--trap-soft); color: var(--trap); border: 1px solid var(--trap-border); }
     .tag-pri { background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); }
-    .tag-green { background: var(--green-soft); color: var(--green); border: 1px solid var(--green-border); }
-    .card h2 { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
-    .card p { margin: 0; font-size: 14px; color: var(--muted); }
-    .cta {
+    .tag-bonus { background: var(--trap-soft); color: var(--trap); border: 1px solid var(--trap-border); }
+    .card h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .cta-sub {
       display: inline-flex; align-items: center; justify-content: center;
-      padding: 9px 14px; border-radius: 7px; font-size: 13.5px; font-weight: 600;
-      background: var(--primary); color: #FFF;
+      padding: 8px 14px; border-radius: 7px; font-size: 13.5px; font-weight: 600;
+      background: #F1F5F9; color: var(--ink); border: 1px solid var(--border);
     }
-    .card.is-degoc .cta { background: var(--trap); }
+    .card:hover .cta-sub { background: #E2E8F0; }
+
     .note {
       margin-top: 24px; padding: 14px 16px; background: var(--card); border: 1px solid var(--border);
       border-radius: 10px; font-size: 13.5px; color: var(--muted);
@@ -57,39 +81,40 @@
   <main class="wrap">
     <div class="code">IT4593 · SoICT HUST · WEB APP ÔN TẬP TƯƠNG TÁC</div>
     <h1>Nhập môn Kỹ thuật Truyền thông</h1>
-    <p class="sub">Chọn 1 trong 3 bộ luyện tập độc lập bên dưới — mỗi bộ lưu tiến độ riêng bằng <code>localStorage</code> ngay trên trình duyệt, không lẫn nhau.</p>
+    <p class="sub">Ưu tiên luyện trước bộ <strong>Đề thi &amp; Quiz gốc nguyên văn</strong> bên dưới. Mỗi bộ lưu tiến độ riêng bằng <code>localStorage</code> trên trình duyệt, không lẫn nhau.</p>
 
+    <a class="hero-card" href="IT4593_DeGoc_NguyenVan.html">
+      <div class="hero-body">
+        <span class="tag tag-pri">ƯU TIÊN · ĐỀ THI &amp; QUIZ GỐC NGUYÊN VĂN · 270 CÂU</span>
+        <h2>Kho Đề Thi &amp; Quiz Gốc Nguyên Văn</h2>
+        <p>Trích nguyên văn trọn bộ <strong>Quiz 2025.1 (đủ Chương 1–11: 158 câu)</strong>, <strong>Chữa đề các kỳ (60 câu)</strong>, <strong>Giữa kỳ 2024.2 (30 câu)</strong> và <strong>Đề Ôn tập (22 câu)</strong> — đã soát lại đáp án theo slide.</p>
+      </div>
+      <span class="hero-cta">Vào làm Đề &amp; Quiz gốc →</span>
+    </a>
+
+    <div class="section-label">Bonus (đề gen AI) — Luyện thêm &amp; Cẩm nang</div>
     <div class="grid">
-      <a class="card is-degoc" href="IT4593_DeGoc_NguyenVan.html">
-        <div>
-          <span class="tag tag-trap">ĐỀ GỐC NGUYÊN VĂN · 270 CÂU</span>
-          <h2>Kho Đề Thi &amp; Quiz Gốc</h2>
-          <p>Trích nguyên văn trọn bộ Quiz 2025.1 (đủ Chương 1–11: 158 câu), Chữa đề các kỳ (60 câu), Giữa kỳ 2024.2 (30 câu) và Đề Ôn tập (22 câu) — đã soát đáp án theo slide.</p>
-        </div>
-        <span class="cta">Mở Kho Đề Gốc →</span>
-      </a>
-
       <a class="card" href="IT4593_OnTap_V2.html">
         <div>
-          <span class="tag tag-pri">PHIÊN BẢN V2 · 230 CÂU</span>
-          <h2>Bộ Ôn Tập Chuyên Sâu V2</h2>
-          <p>230 câu phủ đều Bài 1–11, mạnh phần tính toán điền số (77 câu), nhiều đáp án và đối chiếu sát từng mục bài giảng.</p>
+          <span class="tag tag-bonus">Bonus (đề gen AI) · V2 · 230 câu</span>
+          <h3>Bonus (đề gen AI) — Bộ V2</h3>
+          <p>230 câu phủ đều Bài 1–11, mạnh phần tính toán điền số (77 câu), nhiều đáp án và đối chiếu từng mục slide.</p>
         </div>
-        <span class="cta">Mở Bộ Ôn Tập V2 →</span>
+        <span class="cta-sub">Mở Bonus V2 →</span>
       </a>
 
       <a class="card" href="IT4593_OnTap_Standalone.html">
         <div>
-          <span class="tag tag-green">PHIÊN BẢN V1 · 300 CÂU + CẨM NANG</span>
-          <h2>Bộ Ôn Tập V1 &amp; Cẩm Nang SVG</h2>
-          <p>300 câu (127 câu có đồ thị/sơ đồ SVG tương tác) kèm Tab Cẩm nang công thức cốt lõi, bảng đối chiếu điều chế &amp; 12 bẫy kinh điển phòng thi.</p>
+          <span class="tag tag-bonus">Bonus (đề gen AI) · V1 · 300 câu</span>
+          <h3>Bonus (đề gen AI) — Bộ V1 &amp; Cẩm nang</h3>
+          <p>300 câu (127 câu có đồ thị/sơ đồ SVG tương tác) kèm Tab Cẩm nang công thức cốt lõi, bảng đối chiếu &amp; 12 bẫy phòng thi.</p>
         </div>
-        <span class="cta">Mở Bộ V1 &amp; Cẩm Nang →</span>
+        <span class="cta-sub">Mở Bonus V1 &amp; Cẩm nang →</span>
       </a>
     </div>
 
     <div class="note">
-      <strong>Lưu ý:</strong> Tiến độ làm bài được lưu tự động trên trình duyệt của bạn theo từng bộ riêng biệt. Hỗ trợ hiển thị công thức toán KaTeX, thi thử bấm giờ, lọc câu sai và phím tắt bàn phím (<code>1–5</code>, <code>←/→</code>, <code>F</code>).
+      <strong>Lưu ý:</strong> Tiến độ làm bài được lưu tự động trên trình duyệt theo từng bộ riêng biệt. Hỗ trợ công thức toán KaTeX, thi thử bấm giờ, lọc câu làm sai và phím tắt (<code>1–5</code>, <code>←/→</code>, <code>F</code>).
     </div>
   </main>
 </body>
