@@ -165,6 +165,21 @@
     .quick-card-title { font-size: 15px; font-weight: 700; margin: 0; }
     .quick-card-meta { font-size: 12.5px; color: var(--ink-secondary); }
 
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .lesson-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    .lesson-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px;
+      border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12.5px;
+      background: var(--bg-page); cursor: pointer; user-select: none;
+    }
+    .lesson-chip input { accent-color: var(--primary); }
+    .lesson-chip.is-checked { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary); font-weight: 600; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .data-table th, .data-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    .data-table th { background: var(--bg-subtle); font-weight: 700; }
+    .nav-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11.5px; color: var(--ink-secondary); }
+    .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+
     .exam-topbar {
       background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 12px 16px; margin-bottom: 16px;
@@ -285,7 +300,14 @@
           elapsedSec: 0,
           timerId: null,
           reviewFilter: "all",
-          cfg: { source: "all", count: 30, minutes: 40, policy: "unseen_first" }
+          cfg: {
+            count: 30,
+            minutes: 40,
+            order: "mixed", // mixed | grouped_chapter | grouped_type
+            qtype: "all", // all | single | multi
+            policy: "unseen_first", // unseen_first | wrong_first | wrong_only | random
+            chapters: CHAPTERS.slice()
+          }
         }
       };
 
@@ -603,6 +625,47 @@
         if (state.exam.timerId) { global.clearInterval(state.exam.timerId); state.exam.timerId = null; }
       }
 
+      function buildCustomExamPool(cfg) {
+        const chSet = new Set(cfg.chapters || []);
+        const st = state.progress.statsById;
+        let pool = ALL_QS.filter((q) => chSet.has(q.chapter));
+        if (cfg.qtype === "single" || cfg.qtype === "multi") {
+          pool = pool.filter((q) => q.type === cfg.qtype);
+        }
+        if (cfg.policy === "wrong_only") {
+          pool = pool.filter((q) => st[q.id] && st[q.id].lastCorrect === false);
+        }
+        if (!pool.length) return [];
+
+        const target = cfg.count === 0 ? pool.length : Math.min(cfg.count, pool.length);
+        let picked = [];
+        if (cfg.policy === "unseen_first") {
+          const unseen = shuffle(pool.filter((q) => !st[q.id] || st[q.id].attempts === 0));
+          const wrong = shuffle(pool.filter((q) => st[q.id] && st[q.id].lastCorrect === false));
+          const right = shuffle(pool.filter((q) => st[q.id] && st[q.id].lastCorrect === true));
+          picked = unseen.concat(wrong, right).slice(0, target);
+        } else if (cfg.policy === "wrong_first") {
+          const wrong = shuffle(pool.filter((q) => st[q.id] && st[q.id].lastCorrect === false));
+          const unseen = shuffle(pool.filter((q) => !st[q.id] || st[q.id].attempts === 0));
+          const right = shuffle(pool.filter((q) => st[q.id] && st[q.id].lastCorrect === true));
+          picked = wrong.concat(unseen, right).slice(0, target);
+        } else {
+          picked = shuffle(pool).slice(0, target);
+        }
+
+        if (cfg.order === "grouped_chapter") {
+          const idxMap = {};
+          ALL_QS.forEach((q, i) => { idxMap[q.id] = i; });
+          picked.sort((a, b) => idxMap[a.id] - idxMap[b.id]);
+        } else if (cfg.order === "grouped_type") {
+          const rank = { single: 1, multi: 2 };
+          picked.sort((a, b) => (rank[a.type] || 9) - (rank[b.type] || 9));
+        } else {
+          picked = shuffle(picked);
+        }
+        return picked;
+      }
+
       function startExam(title, pool, minutes) {
         stopTimer();
         if (!pool.length) { global.alert("Không có câu hỏi phù hợp (VD: chưa có câu nào làm sai)."); return; }
@@ -654,12 +717,14 @@
         const st = state.progress.statsById;
 
         if (ex.mode === "setup") {
+          const cfg = ex.cfg;
           const wrongQs = ALL_QS.filter((q) => st[q.id] && st[q.id].lastCorrect === false);
+          const availCount = buildCustomExamPool({ ...cfg, count: 0 }).length;
           panel.innerHTML = `
             <div class="section-head">
               <div>
                 <h2 class="section-title">Thi thử Đề gốc bấm giờ (1-Click)</h2>
-                <p class="section-desc">Làm trọn vẹn nguyên đề gốc hoặc trộn ngẫu nhiên từ kho ${ALL_QS.length} câu nguyên văn.</p>
+                <p class="section-desc">Làm trọn vẹn nguyên đề gốc hoặc dùng bộ sinh đề tùy chỉnh bên dưới từ kho ${ALL_QS.length} câu nguyên văn.</p>
               </div>
             </div>
             <div class="quick-grid">
@@ -684,6 +749,91 @@
                 <div class="quick-card-meta">Hiện có ${wrongQs.length} câu đang sai · Không giới hạn giờ</div>
               </button>
             </div>
+
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h2 class="section-title">Bộ sinh đề thi thử tùy chỉnh (Đề gốc)</h2>
+                  <p class="section-desc">Tùy chọn số câu, thời gian, loại câu, thứ tự, chính sách ưu tiên và phạm vi từng đề/chương Quiz gốc.</p>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="ex-cfg-count">Số lượng câu</label>
+                  <select id="ex-cfg-count" class="select">
+                    ${[10, 20, 30, 40, 50, 60, 100].map((n) => `<option value="${n}" ${cfg.count === n ? "selected" : ""}>${n} câu</option>`).join("")}
+                    <option value="0" ${cfg.count === 0 ? "selected" : ""}>Tất cả câu khớp phạm vi</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ex-cfg-min">Thời gian làm bài</label>
+                  <select id="ex-cfg-min" class="select">
+                    ${[
+                      { v: 15, t: "15 phút" }, { v: 30, t: "30 phút" }, { v: 40, t: "40 phút" },
+                      { v: 50, t: "50 phút" }, { v: 60, t: "60 phút" }, { v: 90, t: "90 phút" },
+                      { v: 0, t: "Không giới hạn thời gian" }
+                    ].map((m) => `<option value="${m.v}" ${cfg.minutes === m.v ? "selected" : ""}>${m.t}</option>`).join("")}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ex-cfg-order">Thứ tự câu hỏi</label>
+                  <select id="ex-cfg-order" class="select">
+                    <option value="mixed" ${cfg.order === "mixed" ? "selected" : ""}>Trộn xen kẽ ngẫu nhiên</option>
+                    <option value="grouped_chapter" ${cfg.order === "grouped_chapter" ? "selected" : ""}>Giữ theo thứ tự đề/chương gốc</option>
+                    <option value="grouped_type" ${cfg.order === "grouped_type" ? "selected" : ""}>Tách dạng (1 đáp án → Nhiều đáp án)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ex-cfg-qtype">Loại câu hỏi</label>
+                  <select id="ex-cfg-qtype" class="select">
+                    <option value="all" ${cfg.qtype === "all" ? "selected" : ""}>Tất cả (Một đáp án + Nhiều đáp án)</option>
+                    <option value="single" ${cfg.qtype === "single" ? "selected" : ""}>Chỉ câu Một đáp án</option>
+                    <option value="multi" ${cfg.qtype === "multi" ? "selected" : ""}>Chỉ câu Nhiều đáp án (Checkbox)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ex-cfg-policy">Chính sách chọn câu</label>
+                  <select id="ex-cfg-policy" class="select">
+                    <option value="unseen_first" ${cfg.policy === "unseen_first" ? "selected" : ""}>Ưu tiên câu chưa làm</option>
+                    <option value="wrong_first" ${cfg.policy === "wrong_first" ? "selected" : ""}>Làm lại câu sai trước</option>
+                    <option value="wrong_only" ${cfg.policy === "wrong_only" ? "selected" : ""}>Chỉ câu đã làm sai (${wrongQs.length} câu)</option>
+                    <option value="random" ${cfg.policy === "random" ? "selected" : ""}>Ngẫu nhiên toàn bộ</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="margin-top:16px;">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12.5px; font-weight:600; color:var(--ink-secondary);">
+                    Phạm vi đề/chương (${cfg.chapters.length}/${CHAPTERS.length} mục · <strong class="mono">${availCount}</strong> câu khả dụng):
+                  </span>
+                  <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    <button type="button" class="btn btn-sm" id="btn-ch-all">Tất cả</button>
+                    <button type="button" class="btn btn-sm" id="btn-ch-quiz">Chỉ Quiz 2025.1</button>
+                    <button type="button" class="btn btn-sm" id="btn-ch-q1">Quiz C1–C5</button>
+                    <button type="button" class="btn btn-sm" id="btn-ch-q2">Quiz C6–C11</button>
+                    <button type="button" class="btn btn-sm" id="btn-ch-exams">Chỉ Đề thi (GK/CK/Ôn tập)</button>
+                    <button type="button" class="btn btn-sm" id="btn-ch-none">Bỏ chọn</button>
+                  </div>
+                </div>
+                <div class="lesson-chips">
+                  ${CHAPTERS.map((ch) => {
+                    const cnt = ALL_QS.filter((q) => q.chapter === ch).length;
+                    const checked = cfg.chapters.includes(ch);
+                    return `<label class="lesson-chip ${checked ? "is-checked" : ""}">
+                      <input type="checkbox" class="ex-ch-cb" value="${esc(ch)}" ${checked ? "checked" : ""} />
+                      <span>${esc(ch.replace("Quiz 2025.1 · ", "Quiz · "))} (${cnt})</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+
+              <div style="margin-top:18px; display:flex; justify-content:flex-end;">
+                <button type="button" class="btn btn-primary" id="btn-start-custom-ex" ${availCount === 0 ? "disabled" : ""}>
+                  Bắt đầu thi thử (${cfg.count === 0 ? availCount : Math.min(cfg.count, availCount)} câu)
+                </button>
+              </div>
+            </div>
           `;
           panel.querySelectorAll("[data-qex]").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -694,6 +844,34 @@
               else if (k === "quiz251") startExam("Thi thử Quiz 2025.1 (C1–C11)", shuffle(ALL_QS.filter((q) => q.examSource === "Quiz 2025.1")).slice(0, 40), 50);
               else startExam("Làm lại các câu Đề gốc đã sai", shuffle(wrongQs), 0);
             });
+          });
+
+          const sync = () => {
+            cfg.count = Number(document.getElementById("ex-cfg-count").value);
+            cfg.minutes = Number(document.getElementById("ex-cfg-min").value);
+            cfg.order = document.getElementById("ex-cfg-order").value;
+            cfg.qtype = document.getElementById("ex-cfg-qtype").value;
+            cfg.policy = document.getElementById("ex-cfg-policy").value;
+            renderExam();
+          };
+          ["ex-cfg-count", "ex-cfg-min", "ex-cfg-order", "ex-cfg-qtype", "ex-cfg-policy"].forEach((id) => {
+            document.getElementById(id).addEventListener("change", sync);
+          });
+          panel.querySelectorAll(".ex-ch-cb").forEach((cb) => {
+            cb.addEventListener("change", () => {
+              cfg.chapters = Array.from(panel.querySelectorAll(".ex-ch-cb:checked")).map((c) => c.value);
+              renderExam();
+            });
+          });
+          document.getElementById("btn-ch-all").addEventListener("click", () => { cfg.chapters = CHAPTERS.slice(); renderExam(); });
+          document.getElementById("btn-ch-quiz").addEventListener("click", () => { cfg.chapters = CHAPTERS.filter((c) => c.startsWith("Quiz 2025.1")); renderExam(); });
+          document.getElementById("btn-ch-q1").addEventListener("click", () => { cfg.chapters = CHAPTERS.filter((c) => /Chương [1-5]:/.test(c)); renderExam(); });
+          document.getElementById("btn-ch-q2").addEventListener("click", () => { cfg.chapters = CHAPTERS.filter((c) => /Chương (6|7|8|9|10|11):/.test(c)); renderExam(); });
+          document.getElementById("btn-ch-exams").addEventListener("click", () => { cfg.chapters = CHAPTERS.filter((c) => !c.startsWith("Quiz 2025.1")); renderExam(); });
+          document.getElementById("btn-ch-none").addEventListener("click", () => { cfg.chapters = []; renderExam(); });
+          document.getElementById("btn-start-custom-ex").addEventListener("click", () => {
+            const pool = buildCustomExamPool(cfg);
+            startExam("Đề thi thử Đề gốc tùy chỉnh", pool, cfg.minutes);
           });
           return;
         }
@@ -779,6 +957,7 @@
 
         // Result mode
         let okCnt = 0, badCnt = 0, blankCnt = 0;
+        const byChapter = {};
         const rows = ex.questions.map((q, idx) => {
           const u = ex.answers[q.id];
           const answered = hasAns(q, u);
@@ -786,6 +965,9 @@
           if (!answered) blankCnt += 1;
           else if (ok) okCnt += 1;
           else badCnt += 1;
+          if (!byChapter[q.chapter]) byChapter[q.chapter] = { name: q.chapter, total: 0, ok: 0 };
+          byChapter[q.chapter].total += 1;
+          if (ok) byChapter[q.chapter].ok += 1;
           return { q, idx, u, answered, ok };
         });
         const score = ((okCnt / ex.questions.length) * 10).toFixed(2);
@@ -797,13 +979,25 @@
               <h2 class="section-title">Kết quả: ${esc(ex.title)}</h2>
               <p class="section-desc">Thời gian làm: <span class="mono">${fmtTime(ex.elapsedSec)}</span></p>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-ex-new">Chọn đề khác</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="btn-retry-bad" ${badCnt === 0 ? "disabled" : ""}>Thi lại các câu sai (${badCnt})</button>
+              <button type="button" class="btn" id="btn-ex-new">Tạo đề mới</button>
+            </div>
           </div>
           <div class="score-banner">
             <div class="score-tile"><div class="score-tile-label">Điểm (thang 10)</div><div class="score-tile-val" style="color:var(--primary);">${score}</div></div>
             <div class="score-tile"><div class="score-tile-label">Đúng</div><div class="score-tile-val" style="color:var(--correct);">${okCnt}/${ex.questions.length}</div></div>
             <div class="score-tile"><div class="score-tile-label">Sai</div><div class="score-tile-val" style="color:var(--wrong);">${badCnt}</div></div>
             <div class="score-tile"><div class="score-tile-label">Bỏ trống</div><div class="score-tile-val">${blankCnt}</div></div>
+          </div>
+          <div class="card">
+            <h3 class="section-title" style="font-size:15px; margin-bottom:10px;">Thống kê tỷ lệ đúng theo Nguồn đề / Chương</h3>
+            <table class="data-table">
+              <thead><tr><th>Nguồn đề / Chương</th><th>Đúng / Tổng</th><th>Tỷ lệ</th></tr></thead>
+              <tbody>
+                ${Object.values(byChapter).map((r) => `<tr><td>${esc(r.name)}</td><td class="mono">${r.ok}/${r.total}</td><td class="mono">${Math.round((r.ok / r.total) * 100)}%</td></tr>`).join("")}
+              </tbody>
+            </table>
           </div>
           <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
             <button type="button" class="btn btn-sm ${ex.reviewFilter === "all" ? "btn-primary" : ""}" data-rf="all">Tất cả (${rows.length})</button>
@@ -827,6 +1021,13 @@
           `).join("")}
         `;
         document.getElementById("btn-ex-new").addEventListener("click", () => { ex.mode = "setup"; renderExam(); });
+        const retryBadBtn = document.getElementById("btn-retry-bad");
+        if (retryBadBtn) {
+          retryBadBtn.addEventListener("click", () => {
+            const badQs = rows.filter((r) => r.answered && !r.ok).map((r) => r.q);
+            if (badQs.length) startExam("Làm lại các câu sai vừa rồi", badQs, 0);
+          });
+        }
         panel.querySelectorAll("[data-rf]").forEach((b) => b.addEventListener("click", () => { ex.reviewFilter = b.getAttribute("data-rf"); renderExam(); }));
         renderMath(panel);
       }
